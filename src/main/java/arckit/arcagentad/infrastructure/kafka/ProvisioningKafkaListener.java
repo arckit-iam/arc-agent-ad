@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Dédale Solutions
 // SPDX-License-Identifier: EUPL-1.2
 
-package com.instantaccessprovider.arcagentad.infrastructure.kafka;
+package arckit.arcagentad.infrastructure.kafka;
 
-import com.instantaccessprovider.arcagentad.application.ProvisioningCommandProcessor;
+import arckit.arcagentad.application.ProvisioningCommandProcessor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;

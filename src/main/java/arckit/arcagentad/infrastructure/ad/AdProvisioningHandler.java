@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Dédale Solutions
 // SPDX-License-Identifier: EUPL-1.2
 
-package com.instantaccessprovider.arcagentad.infrastructure.ad;
+package arckit.arcagentad.infrastructure.ad;
 
-import com.instantaccessprovider.arcagentad.config.AgentProperties;
-import com.instantaccessprovider.arcagentad.domain.ProvisioningCommand;
-import com.instantaccessprovider.arcagentad.domain.port.ProvisioningHandlerPort;
+import arckit.arcagentad.config.AgentProperties;
+import arckit.arcagentad.domain.ProvisioningCommand;
+import arckit.arcagentad.domain.port.ProvisioningHandlerPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ldap.core.LdapTemplate;
@@ -104,16 +104,31 @@ public class AdProvisioningHandler implements ProvisioningHandlerPort {
             "company", "company"
     );
 
+    /** Attribut d'état envoyé par ARC : activer ou désactiver le compte (ordre {@code MODIFY}, ou création désactivée). */
+    static final String ACCOUNT_ENABLED = "accountEnabled";
+    private static final String USER_ACCOUNT_CONTROL = "userAccountControl";
+    /** NORMAL_ACCOUNT, et NORMAL_ACCOUNT + ACCOUNTDISABLE. */
+    private static final String UAC_ENABLED = "512";
+    private static final String UAC_DISABLED = "514";
+
     private void applyAttributesSafely(LdapName dn, ProvisioningCommand command) {
         if (command.attributes() == null) return;
         command.attributes().stream()
                 .filter(a -> a.newValue() != null)
                 .forEach(a -> {
-                    String ldapAttr = ATTR_MAPPING.getOrDefault(a.name(), a.name());
+                    String ldapAttr;
+                    String value;
+                    if (ACCOUNT_ENABLED.equalsIgnoreCase(a.name())) {
+                        ldapAttr = USER_ACCOUNT_CONTROL;
+                        value = Boolean.parseBoolean(a.newValue().toString()) ? UAC_ENABLED : UAC_DISABLED;
+                    } else {
+                        ldapAttr = ATTR_MAPPING.getOrDefault(a.name(), a.name());
+                        value = a.newValue().toString();
+                    }
                     try {
                         ModificationItem mod = new ModificationItem(
                                 DirContext.REPLACE_ATTRIBUTE,
-                                new BasicAttribute(ldapAttr, a.newValue().toString()));
+                                new BasicAttribute(ldapAttr, value));
                         ldapTemplate.modifyAttributes(dn, new ModificationItem[]{mod});
                     } catch (Exception e) {
                         log.warn("Attribut ignore (schema inconnu?): name={} ldapAttr={} dn={} error={}", a.name(), ldapAttr, dn, e.getMessage());

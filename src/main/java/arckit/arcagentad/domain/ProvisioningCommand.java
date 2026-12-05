@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Dédale Solutions
 // SPDX-License-Identifier: EUPL-1.2
 
-package com.instantaccessprovider.arcagentad.domain;
+package arckit.arcagentad.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;

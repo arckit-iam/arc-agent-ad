@@ -34,4 +34,4 @@ arc:
 
 logging:
   level:
-    com.instantaccessprovider.arcagentad: INFO
+    arckit.arcagentad: INFO

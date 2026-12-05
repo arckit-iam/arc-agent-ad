@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Dédale Solutions
 // SPDX-License-Identifier: EUPL-1.2
 
-package com.instantaccessprovider.arcagentad.infrastructure.ad;
+package arckit.arcagentad.infrastructure.ad;
 
-import com.instantaccessprovider.arcagentad.config.AgentProperties;
-import com.instantaccessprovider.arcagentad.domain.ProvisioningCommand;
+import arckit.arcagentad.config.AgentProperties;
+import arckit.arcagentad.domain.ProvisioningCommand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -83,6 +83,19 @@ class AdProvisioningHandlerTest {
         ArgumentCaptor<LdapName> dn = ArgumentCaptor.forClass(LdapName.class);
         verify(ldapTemplate).bind(dn.capture(), isNull(), any(Attributes.class));
         assertThat(dn.getValue().toString()).isEqualTo("CN=jdupont,OU=Users,DC=corp,DC=local");
+    }
+
+    @Test
+    void accountEnabledIsTranslatedToUserAccountControl() {
+        handler.execute(new ProvisioningCommand("order-2", "MODIFY", "jdupont", null, "ad://AD01",
+                null, null, null, List.of(new ProvisioningCommand.ChangedAttribute("accountEnabled", null, "false")),
+                null, "account:jdupont", "user", "standard", null, null), IDENTITY_TOPIC);
+
+        ArgumentCaptor<javax.naming.directory.ModificationItem[]> mods =
+                ArgumentCaptor.forClass(javax.naming.directory.ModificationItem[].class);
+        verify(ldapTemplate).modifyAttributes(any(LdapName.class), mods.capture());
+        assertThat(mods.getValue()[0].getAttribute().getID()).isEqualTo("userAccountControl");
+        assertThat(mods.getValue()[0].getAttribute().toString()).contains("514");
     }
 
     @Test

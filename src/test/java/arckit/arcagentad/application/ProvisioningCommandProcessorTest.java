@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Dédale Solutions
 // SPDX-License-Identifier: EUPL-1.2
 
-package com.instantaccessprovider.arcagentad.application;
+package arckit.arcagentad.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.instantaccessprovider.arcagentad.config.AgentConfig;
-import com.instantaccessprovider.arcagentad.config.AgentProperties;
-import com.instantaccessprovider.arcagentad.domain.ProvisioningCommand;
-import com.instantaccessprovider.arcagentad.domain.port.ProvisioningHandlerPort;
+import arckit.arcagentad.config.AgentConfig;
+import arckit.arcagentad.config.AgentProperties;
+import arckit.arcagentad.domain.ProvisioningCommand;
+import arckit.arcagentad.domain.port.ProvisioningHandlerPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
