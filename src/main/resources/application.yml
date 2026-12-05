@@ -17,6 +17,16 @@ arc:
       identity: ${ARC_TOPICS_PROVISIONING_IDENTITY:arc.provisioning.identity}
       assignment: ${ARC_TOPICS_PROVISIONING_ASSIGNMENT:arc.provisioning.assignment}
       entitlement: ${ARC_TOPICS_PROVISIONING_ENTITLEMENT:arc.provisioning.entitlement}
+    # Collecte : traduit les événements WEF (topic technique de l'agent) en événements arc.sync.*.
+    # À activer sur une seule instance de l'agent par flux WEF.
+    collection:
+      enabled: ${ARC_AGENT_COLLECTION_ENABLED:false}
+      raw-topic: ${ARC_AGENT_COLLECTION_RAW_TOPIC:iam.raw.activedirectory}
+      consumer-group: ${ARC_AGENT_COLLECTION_CONSUMER_GROUP:arc-agent-ad-collection}
+      sync:
+        identity: ${ARC_TOPICS_SYNC_IDENTITY:arc.sync.identity}
+        entitlement: ${ARC_TOPICS_SYNC_ENTITLEMENT:arc.sync.entitlement}
+        assignment: ${ARC_TOPICS_SYNC_ASSIGNMENT:arc.sync.assignment}
     ad:
       url: ${AD_URL:ldaps://localhost:636}
       base-dn: ${AD_BASE_DN}

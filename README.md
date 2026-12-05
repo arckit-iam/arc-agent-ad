@@ -1,14 +1,30 @@
 # arc-agent-ad
 
-Agent de provisioning Active Directory pour InstantAccessProvider.
+Agent Active Directory pour InstantAccessProvider : le **connecteur** d'un annuaire AD. Il exécute les commandes de provisioning et publie les changements de l'annuaire au format commun ARC.
 
 ## But
 
 - Consommer les commandes publiées par `arc-publisher` sur `arc.provisioning.*`
 - Filtrer strictement sur `targetSystem`
 - Exécuter l'opération AD (stub par défaut, extensible)
+- Traduire les événements Windows relayés par WEF et les publier sur `arc.sync.identity`, `arc.sync.entitlement` et `arc.sync.assignment` (collecte, désactivée par défaut)
 
 Ce design permet de lancer **1 pod par cible AD** (`ad://AD01`, `ad://AD02`, etc.).
+
+## Collecte
+
+Le collecteur WEF (voir l'annexe de [arc-docs](https://github.com/arckit-iam/arc-docs), document 03) dépose les événements Windows bruts sur un topic technique, `iam.raw.activedirectory`. Quand la collecte est activée, l'agent lit ce topic, traduit chaque événement (comptes 4720, 4722, 4725, 4726, 4738, 4781 ; groupes 4727, 4730, 4731, 4734, 4754, 4758 ; appartenances 4728, 4729, 4732, 4733, 4756, 4757) et le publie sur `arc.sync.*`. Les autres événements sont ignorés ; un événement illisible est journalisé et ignoré.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `ARC_AGENT_COLLECTION_ENABLED` | `false` | Active la collecte. À activer sur **une seule** instance par flux WEF : le groupe de consommateurs est partagé |
+| `ARC_AGENT_COLLECTION_RAW_TOPIC` | `iam.raw.activedirectory` | Topic technique des événements WEF |
+| `ARC_AGENT_COLLECTION_CONSUMER_GROUP` | `arc-agent-ad-collection` | Groupe de consommateurs de la collecte |
+| `ARC_TOPICS_SYNC_IDENTITY` | `arc.sync.identity` | Topic des identités |
+| `ARC_TOPICS_SYNC_ENTITLEMENT` | `arc.sync.entitlement` | Topic des droits |
+| `ARC_TOPICS_SYNC_ASSIGNMENT` | `arc.sync.assignment` | Topic des affectations |
+
+L'identifiant d'un événement est `<ordinateur>_<EventRecordID>` : une relecture après redémarrage republie le même identifiant, les consommateurs doivent être idempotents. L'agent remplace `arc-consolidator`, à ne pas faire tourner en même temps.
 
 ## Flux
 
