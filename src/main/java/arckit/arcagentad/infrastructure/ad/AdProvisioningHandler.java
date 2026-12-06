@@ -3,17 +3,21 @@
 
 package arckit.arcagentad.infrastructure.ad;
 
+import arckit.arcagentad.application.CredentialService;
 import arckit.arcagentad.config.AgentProperties;
 import arckit.arcagentad.domain.ProvisioningCommand;
 import arckit.arcagentad.domain.port.ProvisioningHandlerPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.ldap.NameAlreadyBoundException;
 import org.springframework.ldap.core.LdapTemplate;
 import org.springframework.ldap.support.LdapNameBuilder;
 import org.springframework.stereotype.Component;
 
 import javax.naming.directory.*;
 import javax.naming.ldap.LdapName;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 @Component
@@ -23,10 +27,18 @@ public class AdProvisioningHandler implements ProvisioningHandlerPort {
 
     private final AgentProperties properties;
     private final LdapTemplate ldapTemplate;
+    private final CredentialService credentials;
 
     public AdProvisioningHandler(AgentProperties properties, LdapTemplate ldapTemplate) {
+        this(properties, ldapTemplate, CredentialService.disabled());
+    }
+
+    @Autowired
+    public AdProvisioningHandler(AgentProperties properties, LdapTemplate ldapTemplate,
+                                 CredentialService credentials) {
         this.properties = properties;
         this.ldapTemplate = ldapTemplate;
+        this.credentials = credentials;
     }
 
     @Override
@@ -83,14 +95,48 @@ public class AdProvisioningHandler implements ProvisioningHandlerPort {
         if (command.identityName() != null && !command.identityName().isBlank()) {
             attrs.put(new BasicAttribute("displayName", command.identityName()));
         }
-        ldapTemplate.bind(dn, null, attrs);
-        log.info("Utilisateur cree: dn={}", dn);
+        // Identifiants préparés avant l'annuaire : un coffre ou un acheminement KO fait échouer l'ordre sans compte orphelin.
+        CredentialService.Issued issued = credentials.issue(command);
+        try {
+            ldapTemplate.bind(dn, null, attrs);
+            log.info("Utilisateur cree: dn={}", dn);
+        } catch (NameAlreadyBoundException e) {
+            if (issued == null) {
+                throw e;
+            }
+            // Rejeu d'un ordre : on réaligne l'annuaire sur le secret qui vient d'être écrit/remis.
+            log.info("Utilisateur deja present, mot de passe reinitialise: dn={}", dn);
+        }
+        if (issued != null) {
+            setPassword(dn, issued);
+        }
         applyAttributesSafely(dn, command);
+        credentials.deliver(issued);
     }
 
     private void modifyUser(ProvisioningCommand command) {
         LdapName dn = userDn(command.accountType(), command.identityId());
+        CredentialService.Issued issued = credentials.isResetRequested(command) ? credentials.issue(command) : null;
+        if (issued != null) {
+            setPassword(dn, issued);
+        }
         applyAttributesSafely(dn, command);
+        credentials.deliver(issued);
+    }
+
+    /**
+     * Pose le mot de passe ({@code unicodePwd}, exige LDAPS) ; pour un compte utilisateur, force le changement à la
+     * première connexion ({@code pwdLastSet=0}).
+     */
+    private void setPassword(LdapName dn, CredentialService.Issued issued) {
+        byte[] encoded = ("\"" + issued.password() + "\"").getBytes(StandardCharsets.UTF_16LE);
+        ldapTemplate.modifyAttributes(dn, new ModificationItem[]{
+                new ModificationItem(DirContext.REPLACE_ATTRIBUTE, new BasicAttribute("unicodePwd", encoded))});
+        if (issued.mustChange()) {
+            ldapTemplate.modifyAttributes(dn, new ModificationItem[]{
+                    new ModificationItem(DirContext.REPLACE_ATTRIBUTE, new BasicAttribute("pwdLastSet", "0"))});
+        }
+        log.info("Mot de passe pose: dn={} kind={}", dn, issued.kind());
     }
 
     private static final java.util.Map<String, String> ATTR_MAPPING = java.util.Map.of(
@@ -114,7 +160,7 @@ public class AdProvisioningHandler implements ProvisioningHandlerPort {
     private void applyAttributesSafely(LdapName dn, ProvisioningCommand command) {
         if (command.attributes() == null) return;
         command.attributes().stream()
-                .filter(a -> a.newValue() != null)
+                .filter(a -> a.newValue() != null && !CredentialService.isRoutingAttribute(a.name()))
                 .forEach(a -> {
                     String ldapAttr;
                     String value;

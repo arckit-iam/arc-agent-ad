@@ -28,7 +28,7 @@ L'identifiant d'un événement est `<ordinateur>_<EventRecordID>` : une relectur
 
 ## Flux
 
-1. Un manager (identity-manager, product-manager) émet un **ordre** de provisioning : sur la file Kafka `arc.orders` ou via l'API `POST /orders` d'`arc-publisher`
+1. Un manager (person-manager, product-manager) émet un **ordre** de provisioning : sur la file Kafka `arc.orders` ou via l'API `POST /orders` d'`arc-publisher`
 2. `arc-publisher` stocke l'ordre puis le publie au bon moment (`executeAt`) sur Kafka
 3. `arc-agent-ad` consomme les topics de provisioning
 4. L'agent ignore les messages qui ne correspondent pas a son `targetSystem`
